@@ -1,0 +1,50 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fastupload-server:latest
+    container_name: fastupload-server
+    restart: unless-stopped
+
+    environment:
+      LISTEN_ADDR: ":8080"
+      STORAGE_BACKEND: "local"
+      CHUNKS_DIR: "/data/chunks"
+      FINAL_DIR: "/data/final"
+      MANIFEST_DIR: "/data/manifests"
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - upload-data:/data
+
+    # Security hardening
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    # Resource limits
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2.0
+    pids_limit: 64
+
+    healthcheck:
+      test: ["CMD", "/server", "-health"]  # or use wget if available
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  upload-data:
