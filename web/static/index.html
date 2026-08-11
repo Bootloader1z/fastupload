@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a73e8">
+    <title>FastUpload</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <svg class="logo-icon" viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                <h1 class="logo-text">FastUpload</h1>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="upload">
+                    <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
+                    <span>Upload</span>
+                </button>
+                <button class="nav-item" data-view="files">
+                    <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                    <span>My Files</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="storage-info">
+                    <div class="storage-bar"><div class="storage-used" id="storageUsed"></div></div>
+                    <span class="storage-text" id="storageText">Calculating...</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Upload View -->
+            <section id="uploadView" class="view active">
+                <div class="view-header">
+                    <h2>Upload Files</h2>
+                    <div class="upload-config">
+                        <span class="config-badge">16 MB chunks</span>
+                        <span class="config-badge">12 parallel</span>
+                        <span class="config-badge">Resumable</span>
+                    </div>
+                </div>
+
+                <!-- Drop Zone -->
+                <div id="dropZone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <svg viewBox="0 0 24 24" width="64" height="64"><path fill="currentColor" d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                        <p class="drop-text">Drag files here or click to browse</p>
+                        <p class="drop-subtext">Supports files up to 50 GB+</p>
+                    </div>
+                    <input type="file" id="fileInput" multiple hidden>
+                </div>
+
+                <!-- Upload Queue -->
+                <div id="uploadQueue" class="upload-queue" hidden>
+                    <div class="queue-header">
+                        <h3>Upload Queue</h3>
+                        <div class="queue-actions">
+                            <button id="btnPause" class="btn btn-secondary" hidden>Pause All</button>
+                            <button id="btnResume" class="btn btn-success" hidden>Resume</button>
+                            <button id="btnCancel" class="btn btn-danger" hidden>Cancel All</button>
+                        </div>
+                    </div>
+                    <div id="queueList" class="queue-list"></div>
+                    <div class="queue-summary" id="queueSummary"></div>
+                </div>
+            </section>
+
+            <!-- Files View -->
+            <section id="filesView" class="view">
+                <div class="view-header">
+                    <h2>My Files</h2>
+                    <button class="btn btn-secondary" onclick="FileManager.refresh()">
+                        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                        Refresh
+                    </button>
+                </div>
+                <div id="fileList" class="file-list">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" width="64" height="64"><path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                        <p>No files uploaded yet</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +23,7 @@ import (
 
 	"fastupload/internal/chunk"
 	"fastupload/internal/storage"
+	"fastupload/web"
 
 	"github.com/google/uuid"
 )
@@ -124,6 +128,32 @@ func main() {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	// File listing API
+	mux.HandleFunc("GET /files", srv.handleListFiles)
+
+	// File download
+	mux.HandleFunc("GET /files/download/{filename}", srv.handleDownload)
+
+	// Static web UI (embedded)
+	staticFS, _ := fs.Sub(web.StaticFiles, "static")
+	fileServer := http.FileServer(http.FS(staticFS))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", fileServer))
+
+	// Root serves the web UI
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := fs.ReadFile(staticFS, "index.html")
+		if err != nil {
+			http.Error(w, "not found", 404)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(data)
 	})
 
 	httpServer := &http.Server{
@@ -452,4 +482,102 @@ func sanitizeFilename(name string) string {
 	}
 
 	return result
+}
+
+// --- GET /files ---
+
+type fileEntry struct {
+	Name     string `json:"name"`
+	Size     int64  `json:"size"`
+	Modified string `json:"modified"`
+}
+
+func (s *server) handleListFiles(w http.ResponseWriter, r *http.Request) {
+	var files []fileEntry
+	var totalSize int64
+
+	entries, err := os.ReadDir(s.cfg.FinalDir)
+	if err != nil && !os.IsNotExist(err) {
+		jsonError(w, http.StatusInternalServerError, "failed to list files")
+		return
+	}
+
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		files = append(files, fileEntry{
+			Name:     e.Name(),
+			Size:     info.Size(),
+			Modified: info.ModTime().Format("2006-01-02 15:04"),
+		})
+		totalSize += info.Size()
+	}
+
+	// Sort by modified date descending
+	sort.Slice(files, func(i, j int) bool {
+		return files[i].Modified > files[j].Modified
+	})
+
+	jsonResp(w, http.StatusOK, map[string]interface{}{
+		"files":      files,
+		"total_size": totalSize,
+		"count":      len(files),
+	})
+}
+
+// --- GET /files/download/{filename} ---
+
+func (s *server) handleDownload(w http.ResponseWriter, r *http.Request) {
+	filename := r.PathValue("filename")
+	if filename == "" {
+		http.Error(w, "filename required", http.StatusBadRequest)
+		return
+	}
+
+	// Sanitize to prevent path traversal
+	safeName := filepath.Base(filename)
+	filePath := filepath.Join(s.cfg.FinalDir, safeName)
+
+	// Verify the file exists and is within finalDir
+	absPath, err := filepath.Abs(filePath)
+	if err != nil {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	absFinal, _ := filepath.Abs(s.cfg.FinalDir)
+	if !strings.HasPrefix(absPath, absFinal) {
+		http.Error(w, "access denied", http.StatusForbidden)
+		return
+	}
+
+	info, err := os.Stat(absPath)
+	if err != nil || info.IsDir() {
+		http.Error(w, "file not found", http.StatusNotFound)
+		return
+	}
+
+	// Detect content type
+	ext := filepath.Ext(safeName)
+	contentType := mime.TypeByExtension(ext)
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, safeName))
+	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+
+	f, err := os.Open(absPath)
+	if err != nil {
+		http.Error(w, "cannot read file", http.StatusInternalServerError)
+		return
+	}
+	defer f.Close()
+
+	http.ServeContent(w, r, safeName, info.ModTime(), f)
 }
