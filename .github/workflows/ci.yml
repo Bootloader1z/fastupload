@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: "Go (fmt, vet, build, test)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.11'
+      - name: "gofmt (report-only: pushed code is not gofmt-clean)"
+        continue-on-error: true
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: "Vet"
+        run: go vet ./...
+      - name: "Build"
+        run: go build ./...
+      - name: "Test"
+        run: go test -race ./...
